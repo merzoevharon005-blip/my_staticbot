@@ -7,7 +7,7 @@ import staticgram
 from telethon import TelegramClient, events, Button
 from config import API_ID, API_HASH
 
-client = TelegramClient('my_session', API_ID, API_HASH)
+client = TelegramClient('/app/sessions/my_session', API_ID, API_HASH)
 
 MODULES_DIR = 'modules'
 os.makedirs(MODULES_DIR, exist_ok=True)

@@ -9,15 +9,27 @@ import staticgram
 from telethon import TelegramClient, events
 from config import API_ID, API_HASH
 
-# Путь к сессии
+# Путь к сессии (сохраняется на сервере)
 SESSION_PATH = '/app/sessions/my_session'
 client = TelegramClient(SESSION_PATH, API_ID, API_HASH)
 
-MODULES_DIR = 'modules'
+# Папка для модулей
+MODULES_DIR = '/app/modules'
 os.makedirs(MODULES_DIR, exist_ok=True)
 
+# Словарь для хранения команд модулей
+module_commands = {}
+
+# Функция загрузки модулей
 def load_modules():
     print("[System] Загрузка модулей...")
+    # Очищаем старые модули из памяти
+    for module_name in list(sys.modules.keys()):
+        if module_name not in ['__main__', 'asyncio', 'os', 'sys', 'time', 'importlib', 'aiohttp', 'staticgram', 'telethon', 'config'] and not module_name.startswith('telethon.'):
+            del sys.modules[module_name]
+
+    module_commands.clear() # Очищаем список команд перед загрузкой
+
     for filename in os.listdir(MODULES_DIR):
         if filename.endswith('.py'):
             module_name = filename[:-3]
@@ -27,9 +39,15 @@ def load_modules():
                 module = importlib.util.module_from_spec(spec)
                 sys.modules[module_name] = module
                 spec.loader.exec_module(module)
+                
                 if hasattr(module, 'setup'):
                     module.setup(client)
-                    print(f'[Module] Загружен: {module_name}')
+                    
+                # Если модуль объявил свои команды в переменной __commands__
+                if hasattr(module, '__commands__'):
+                    module_commands[module_name] = module.__commands__
+                    
+                print(f'[Module] Загружен: {module_name}')
             except Exception as e:
                 print(f'[Error] Ошибка загрузки {module_name}: {e}')
 
@@ -38,47 +56,70 @@ def load_modules():
 @client.on(events.NewMessage(pattern=r'\.help'))
 async def help_handler(event):
     await asyncio.sleep(0.3)
+    
     text = (
         "╔══════════════════════╗\n"
-        "   👾 **Hikka-Style Bot** 👾\n"
+        "   👾 <b>Hikka-Style Bot</b> 👾\n"
         "╚══════════════════════╝\n\n"
-        "📜 **Доступные команды:**\n"
-        "┣ `.help` — Показать меню\n"
-        "┣ `.info` — Данные об аккаунте\n"
-        "┣ `.ping` — Замер пинга\n"
-        "┣ `.dlm <ссылка>` — Скачать модуль по ссылке\n"
-        "┣ `.lm` (ответом на файл) — Скачать модуль из ответа\n"
-        "┣ `.unload <имя>` — Удалить модуль\n"
-        "┗ `.reload` — Обновить модули\n\n"
-        "💡 *Пиши команды прямо в чат.*"
+        "📜 <b>Команды ядра:</b>\n"
+        "┣ <code>.help</code> — Показать меню\n"
+        "┣ <code>.info</code> — Данные об аккаунте\n"
+        "┣ <code>.ping</code> — Замер пинга\n"
+        "┣ <code>.dlm <ссылка></code> — Скачать модуль\n"
+        "┣ <code>.lm</code> (ответом на файл) — Скачать модуль\n"
+        "┣ <code>.unload <имя></code> — Удалить модуль\n"
+        "┗ <code>.reload</code> — Обновить модули\n"
     )
-    await event.edit(text)
+    
+    # Добавляем команды из модулей
+    if module_commands:
+        text += "\n🧩 <b>Команды модулей:</b>\n"
+        for mod_name, commands in module_commands.items():
+            text += f"<b>[{mod_name}]</b>\n"
+            for cmd, desc in commands.items():
+                text += f" ┣ <code>.{cmd}</code> — {desc}\n"
+                
+    text += "\n💡 <i>Пиши команды прямо в чат.</i>"
+    
+    await event.edit(text, parse_mode='html')
 
 @client.on(events.NewMessage(pattern=r'\.info'))
 async def info_handler(event):
     await asyncio.sleep(0.3)
     me = await client.get_me()
     text = (
-        f"ℹ️ **Информация** ℹ️\n\n"
-        f"👤 **Аккаунт:** {me.first_name}\n"
-        f"🆔 **ID:** `{me.id}`\n"
-        f"📦 **Модулей:** `{len([f for f in os.listdir(MODULES_DIR) if f.endswith('.py')])} шт.`\n"
-        f"⚙️ **Версия ядра:** `1.3.0`"
+        f"ℹ️ <b>Информация</b> ℹ️\n\n"
+        f"👤 <b>Аккаунт:</b> {me.first_name}\n"
+        f"🆔 <b>ID:</b> <code>{me.id}</code>\n"
+        f"📦 <b>Модулей:</b> <code>{len([f for f in os.listdir(MODULES_DIR) if f.endswith('.py')])} шт.</code>\n"
+        f"⚙️ <b>Версия ядра:</b> <code>1.3.0</code>"
     )
-    await event.edit(text)
+    await event.edit(text, parse_mode='html')
 
 @client.on(events.NewMessage(pattern=r'\.ping'))
 async def ping_handler(event):
     start_time = time.time()
-    msg = await event.edit("🏓 *Измеряю пинг...*")
+    msg = await event.edit("🏓 <i>Измеряю пинг...</i>", parse_mode='html')
     end_time = time.time()
     ping_ms = round((end_time - start_time) * 1000)
-    await msg.edit(f'🏓 **Pong!**\nЗадержка: `{ping_ms} ms`')
+    await msg.edit(f'🏓 <b>Pong!</b>\nЗадержка: <code>{ping_ms} ms</code>', parse_mode='html')
 
 # --- УПРАВЛЕНИЕ МОДУЛЯМИ ---
 
-async def download_and_save_module(event, url):
-    await event.edit('⏳ *Скачиваю модуль...*')
+MODULES_REPO = "https://raw.githubusercontent.com/merzoevharon005-blip/my_static_modules/main/"
+
+@client.on(events.NewMessage(pattern=r'\.dlm (\S+)'))
+async def dlm_handler(event):
+    await asyncio.sleep(0.3)
+    arg = event.pattern_match.group(1)
+    
+    if arg.startswith("http"):
+        url = arg
+    else:
+        filename = arg if arg.endswith('.py') else f"{arg}.py"
+        url = f"{MODULES_REPO}{filename}"
+        
+    await event.edit(f'⏳ <i>Скачиваю модуль...</i>', parse_mode='html')
     try:
         async with aiohttp.ClientSession() as session:
             async with session.get(url) as response:
@@ -90,27 +131,21 @@ async def download_and_save_module(event, url):
                     filepath = os.path.join(MODULES_DIR, filename)
                     with open(filepath, 'w', encoding='utf-8') as f:
                         f.write(content)
-                    await event.edit(f'✅ Модуль `{filename}` скачан!\nНапишите `.reload` для активации.')
+                    await event.edit(f'✅ Модуль <code>{filename}</code> скачан!\nНапишите <code>.reload</code> для активации.', parse_mode='html')
                 else:
-                    await event.edit(f'❌ Ошибка: HTTP {response.status}')
+                    await event.edit(f'❌ Ошибка: HTTP {response.status} (Модуль не найден)', parse_mode='html')
     except Exception as e:
-        await event.edit(f'❌ Ошибка: {e}')
-
-@client.on(events.NewMessage(pattern=r'\.dlm (https?://\S+)'))
-async def dlm_handler(event):
-    await asyncio.sleep(0.3)
-    url = event.pattern_match.group(1)
-    await download_and_save_module(event, url)
+        await event.edit(f'❌ Ошибка: {e}', parse_mode='html')
 
 @client.on(events.NewMessage(pattern=r'\.lm'))
 async def lm_handler(event):
     await asyncio.sleep(0.3)
     reply = await event.get_reply_message()
     if not reply:
-        await event.edit("❌ Эту команду нужно писать **ответом** на сообщение с файлом модуля.")
+        await event.edit("❌ Эту команду нужно писать <b>ответом</b> на сообщение с файлом модуля.", parse_mode='html')
         return
     if not reply.document:
-        await event.edit("❌ В сообщении, на которое вы ответили, нет файла (документа).")
+        await event.edit("❌ В сообщении, на которое вы ответили, нет файла (документа).", parse_mode='html')
         return
 
     file_name = reply.file.name or "module.py"
@@ -118,12 +153,12 @@ async def lm_handler(event):
         file_name += '.py'
     file_path = os.path.join(MODULES_DIR, file_name)
     
-    await event.edit(f"⏳ *Скачиваю `{file_name}`...*")
+    await event.edit(f"⏳ <i>Скачиваю <code>{file_name}</code>...</i>", parse_mode='html')
     try:
         await client.download_media(reply, file=file_path)
-        await event.edit(f'✅ Модуль `{file_name}` скачан!\nНапишите `.reload` для активации.')
+        await event.edit(f'✅ Модуль <code>{file_name}</code> скачан!\nНапишите <code>.reload</code> для активации.', parse_mode='html')
     except Exception as e:
-        await event.edit(f'❌ Ошибка при скачивании: {e}')
+        await event.edit(f'❌ Ошибка при скачивании: {e}', parse_mode='html')
 
 @client.on(events.NewMessage(pattern=r'\.unload (\S+)'))
 async def unload_handler(event):
@@ -137,28 +172,24 @@ async def unload_handler(event):
     if os.path.exists(file_path):
         try:
             os.remove(file_path)
-            # Удаляем модуль из памяти, если он загружен
             module_name_without_ext = module_name[:-3]
             if module_name_without_ext in sys.modules:
                 del sys.modules[module_name_without_ext]
-            await event.edit(f'🗑️ Модуль `{module_name}` успешно удален!\nНапишите `.reload` для обновления.')
+            await event.edit(f'🗑️ Модуль <code>{module_name}</code> успешно удален!\nНапишите <code>.reload</code> для обновления.', parse_mode='html')
         except Exception as e:
-            await event.edit(f'❌ Ошибка при удалении: {e}')
+            await event.edit(f'❌ Ошибка при удалении: {e}', parse_mode='html')
     else:
-        await event.edit(f'❌ Модуль `{module_name}` не найден в папке.')
+        await event.edit(f'❌ Модуль <code>{module_name}</code> не найден в папке.', parse_mode='html')
 
 @client.on(events.NewMessage(pattern=r'\.reload'))
 async def reload_handler(event):
     await asyncio.sleep(0.3)
-    await event.edit('🔄 *Перезагружаю...*')
+    await event.edit('🔄 <i>Перезагружаю...</i>', parse_mode='html')
     try:
-        for module_name in list(sys.modules.keys()):
-            if module_name not in ['__main__', 'asyncio', 'os', 'sys', 'importlib', 'aiohttp', 'staticgram', 'telethon', 'config'] and not module_name.startswith('telethon.'):
-                del sys.modules[module_name]
         load_modules()
-        await event.edit('✅ **Модули перезагружены!**')
+        await event.edit('✅ <b>Модули перезагружены!</b>', parse_mode='html')
     except Exception as e:
-        await event.edit(f'❌ Ошибка: {e}')
+        await event.edit(f'❌ Ошибка: {e}', parse_mode='html')
 
 async def main():
     print("Запуск юзербота...")

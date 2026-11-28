@@ -65,8 +65,8 @@ async def help_handler(event):
         "┣ <code>.help</code> — Показать меню\n"
         "┣ <code>.info</code> — Данные об аккаунте\n"
         "┣ <code>.ping</code> — Замер пинга\n"
-        "┣ <code>.dlm <ссылка></code> — Скачать модуль\n"
-        "┣ <code>.lm</code> (ответом на файл) — Скачать модуль\n"
+        "┣ <code>.dlm <ссылка></code> — Скачать модуль по ссылке\n"
+        "┣ <code>.lm</code> (ответом на файл) — Скачать модуль из ответа\n"
         "┣ <code>.unload <имя></code> — Удалить модуль\n"
         "┗ <code>.reload</code> — Обновить модули\n"
     )
@@ -106,18 +106,10 @@ async def ping_handler(event):
 
 # --- УПРАВЛЕНИЕ МОДУЛЯМИ ---
 
-MODULES_REPO = "https://raw.githubusercontent.com/merzoevharon005-blip/my_static_modules/main/"
-
-@client.on(events.NewMessage(pattern=r'\.dlm (\S+)'))
+@client.on(events.NewMessage(pattern=r'\.dlm (https?://\S+)'))
 async def dlm_handler(event):
     await asyncio.sleep(0.3)
-    arg = event.pattern_match.group(1)
-    
-    if arg.startswith("http"):
-        url = arg
-    else:
-        filename = arg if arg.endswith('.py') else f"{arg}.py"
-        url = f"{MODULES_REPO}{filename}"
+    url = event.pattern_match.group(1)
         
     await event.edit(f'⏳ <i>Скачиваю модуль...</i>', parse_mode='html')
     try:

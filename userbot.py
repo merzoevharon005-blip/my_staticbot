@@ -20,6 +20,9 @@ os.makedirs(MODULES_DIR, exist_ok=True)
 # Словарь для хранения команд модулей
 module_commands = {}
 
+# Базовый URL вашего репозитория с модулями (для коротких команд .dlm AFK)
+MODULES_REPO = "https://raw.githubusercontent.com/merzoevharon005-blip/my_static_modules/main/"
+
 # Функция загрузки модулей
 def load_modules():
     print("[System] Загрузка модулей...")
@@ -65,8 +68,8 @@ async def help_handler(event):
         "┣ <code>.help</code> — Показать меню\n"
         "┣ <code>.info</code> — Данные об аккаунте\n"
         "┣ <code>.ping</code> — Замер пинга\n"
-        "┣ <code>.dlm <ссылка></code> — Скачать модуль по ссылке\n"
-        "┣ <code>.lm</code> (ответом на файл) — Скачать модуль из ответа\n"
+        "┣ <code>.dlm <ссылка или имя></code> — Скачать модуль\n"
+        "┣ <code>.lm</code> (ответом на файл) — Скачать модуль\n"
         "┣ <code>.unload <имя></code> — Удалить модуль\n"
         "┗ <code>.reload</code> — Обновить модули\n"
     )
@@ -106,15 +109,15 @@ async def ping_handler(event):
 
 # --- УПРАВЛЕНИЕ МОДУЛЯМИ ---
 
-MODULES_REPO = "https://raw.githubusercontent.com/merzoevharon005-blip/my_static_modules/main/"
-
 @client.on(events.NewMessage(pattern=r'\.dlm (\S+)'))
 async def dlm_handler(event):
     await asyncio.sleep(0.3)
     arg = event.pattern_match.group(1)
     
+    # Если ввели полную ссылку
     if arg.startswith("http"):
         url = arg
+    # Если ввели просто имя (например, AFK)
     else:
         filename = arg if arg.endswith('.py') else f"{arg}.py"
         url = f"{MODULES_REPO}{filename}"

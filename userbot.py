@@ -106,10 +106,18 @@ async def ping_handler(event):
 
 # --- УПРАВЛЕНИЕ МОДУЛЯМИ ---
 
-@client.on(events.NewMessage(pattern=r'\.dlm (https?://\S+)'))
+MODULES_REPO = "https://raw.githubusercontent.com/merzoevharon005-blip/my_static_modules/main/"
+
+@client.on(events.NewMessage(pattern=r'\.dlm (\S+)'))
 async def dlm_handler(event):
     await asyncio.sleep(0.3)
-    url = event.pattern_match.group(1)
+    arg = event.pattern_match.group(1)
+    
+    if arg.startswith("http"):
+        url = arg
+    else:
+        filename = arg if arg.endswith('.py') else f"{arg}.py"
+        url = f"{MODULES_REPO}{filename}"
         
     await event.edit(f'⏳ <i>Скачиваю модуль...</i>', parse_mode='html')
     try:
